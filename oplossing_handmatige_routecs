@@ -1,0 +1,131 @@
+
+using System.IO;
+using System;
+
+// Zorgen dat kommagetallen goed worden gelezen
+using System.Globalization;     
+CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+
+string path = "Data/Orderbestand.txt";
+string[] lines = File.ReadAllLines(path);
+string[] afstandLines = File.ReadAllLines("Data/Afstanden.txt");
+
+
+int aantalOrders = lines.Length - 1;          // kopregel verwijderen
+
+// Lege tabellen maken voor orderbestand met lengte Aantalorders
+int[]    orderNr       = new int[aantalOrders];    // ordernummer 
+int[]    frequentie    = new int[aantalOrders];    // frequentie
+int[]    volume        = new int[aantalOrders];    // liters per bezoek
+double[] ledigingsduur = new double[aantalOrders]; // seconden per bezoek
+int[]    matrixId      = new int[aantalOrders];    // plek in de rijtijd-tabel
+
+// Elke order langs
+for (int i = 0; i < aantalOrders; i++)
+{
+    // Regel i+1 pakken (+1 omdat regel 0 de kopregel is)
+    string regel = lines[i + 1];
+
+    // Regel in kolommen knippen bij elke ;
+    string[] kolommen = regel.Split(';');
+
+    // Stukjes omzetten naar getallen en opslaan
+    orderNr[i]       = int.Parse(kolommen[0]);
+    frequentie[i]    = int.Parse(kolommen[2].Substring(0, 1));   // eerste teken van "2PWK" geeft 2
+    volume[i]        = int.Parse(kolommen[3]) * int.Parse(kolommen[4]);
+    ledigingsduur[i] = double.Parse(kolommen[5]) * 60;           // minuten naar seconden
+    matrixId[i]      = int.Parse(kolommen[6]);
+}
+
+// Lege tabel maken voor afstanden
+int[,] rijtijd = new int[1200, 1200];
+
+// Elke regel langs (begin bij 1 = kopregel overslaan)
+for (int i = 1; i < afstandLines.Length; i++)
+{
+    // Regel pakken
+    string regel = afstandLines[i];
+
+    // In kolommen knippen bij elke ;
+    string[] kolommen = regel.Split(';');
+
+    // Kolommen omzetten naar getallen
+    int van  = int.Parse(kolommen[0]);   // MatrixID1
+    int naar = int.Parse(kolommen[1]);   // MatrixID2
+    int tijd = int.Parse(kolommen[3]);   // Rijtijd in seconden
+
+    // In de tabel zetten
+    rijtijd[van, naar] = tijd;
+}
+
+// Een tabel van 5 dagen × 2 wagens. In elk vakje komt een lijst met orders.
+List<int>[,] routes = new List<int>[5, 2];
+
+// Elk vakje een lege lijst geven
+for (int dag = 0; dag < 5; dag++)
+{
+    for (int wagen = 0; wagen < 2; wagen++)
+    {
+        routes[dag, wagen] = new List<int>();
+    }
+}
+
+// TEST: met de hand een paar orders inplannen (later doet het algoritme dit)
+// Dit zijn indexen, geen ordernummers!
+routes[0, 0].Add(2);     // maandag, wagen 1: order-index 2
+routes[0, 0].Add(5);     // daarna order-index 5
+routes[0, 0].Add(-1);    // storten
+
+routes[1, 1].Add(7);     // dinsdag, wagen 2: order-index 7
+routes[1, 1].Add(-1);    // storten
+
+
+// Oplossing opschrijven
+for (int dag = 0; dag < 5; dag++)
+{
+    for (int wagen = 0; wagen < 2; wagen++)
+    {
+        Console.Write("Dag " + (dag + 1) + ", wagen " + (wagen + 1) + ": ");
+
+        foreach (int order in routes[dag, wagen])
+        {
+            if (order == -1)
+                Console.Write("STORT ");
+            else
+                Console.Write(orderNr[order] + " ");
+        }
+
+        Console.WriteLine();
+    }
+}
+
+// Oplossing wegschrijven in het formaat van de Checker
+List<string> uitvoer = new List<string>();
+
+for (int wagen = 0; wagen < 2; wagen++)
+{
+    for (int dag = 0; dag < 5; dag++)
+    {
+        int volgnummer = 1;
+
+        foreach (int order in routes[dag, wagen])
+        {
+            int id;
+            if (order == -1)
+                id = 0;                  // stort heet 0 bij de Checker
+            else
+                id = orderNr[order];     // index -> echt ordernummer
+
+            uitvoer.Add((wagen + 1) + "; " + (dag + 1) + "; " + volgnummer + "; " + id);
+            volgnummer++;
+        }
+    }
+}
+
+File.WriteAllLines("oplossing.txt", uitvoer);
+Console.WriteLine("Weggeschreven: " + uitvoer.Count + " regels");
+
+
+
+
+
